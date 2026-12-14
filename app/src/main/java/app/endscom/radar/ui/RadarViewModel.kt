@@ -97,6 +97,12 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /** Deja de escuchar GPS y brújula (app en segundo plano). */
+    fun stop() {
+        jobs.forEach { it.cancel() }
+        jobs = emptyList()
+    }
+
     fun cycleScale() = _state.update {
         val next = RadarScale.entries[(it.scale.ordinal + 1) % RadarScale.entries.size]
         it.copy(scale = next, selected = null)

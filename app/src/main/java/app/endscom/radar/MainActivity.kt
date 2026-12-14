@@ -14,7 +14,12 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedCallback
 import android.view.WindowManager
+import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -37,7 +42,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.MaterialTheme
@@ -46,27 +50,67 @@ import app.endscom.radar.ui.RadarScreen
 import app.endscom.radar.ui.RadarViewModel
 
 class MainActivity : ComponentActivity() {
+    private val vm: RadarViewModel by viewModels()
+
+    /** true mientras se ve el radar (no las pantallas de permiso o ubicación apagada). */
+    private var radarShown = false
+
+    /**
+     * Botón inferior (Atrás) del reloj: cambia la escala; deslizar a la derecha cierra la app.
+     * Wear OS entrega los dos como "atrás"; se distinguen por el borde: el deslizamiento empieza en el
+     * borde izquierdo o derecho y el botón físico llega sin borde (EDGE_NONE).
+     */
+    private val backCallback = object : OnBackPressedCallback(true) {
+        private var swiping = false
+
+        override fun handleOnBackStarted(backEvent: BackEventCompat) {
+            swiping = backEvent.swipeEdge == BackEventCompat.EDGE_LEFT ||
+                backEvent.swipeEdge == BackEventCompat.EDGE_RIGHT
+        }
+
+        override fun handleOnBackCancelled() {
+            swiping = false
+        }
+
+        override fun handleOnBackPressed() {
+            val wasSwipe = swiping
+            swiping = false
+            if (radarShown && !wasSwipe) {
+                vm.cycleScale()
+            } else {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Mientras buscas esferas la pantalla no se apaga
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onBackPressedDispatcher.addCallback(this, backCallback)
         setContent {
             MaterialTheme { App() }
         }
     }
 
     @Composable
-    private fun App(vm: RadarViewModel = viewModel()) {
+    private fun App() {
         var granted by remember { mutableStateOf(hasLocationPermission()) }
         val launcher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions(),
         ) { result -> granted = result.values.any { it } }
 
         LaunchedEffect(granted) {
-            if (granted) vm.start()
-            else launcher.launch(
+            if (!granted) launcher.launch(
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
             )
+        }
+        // GPS y brújula solo mientras la app está a la vista: al salir (botón Inicio) se apagan y no gastan batería
+        LifecycleStartEffect(granted) {
+            if (granted) vm.start()
+            onStopOrDispose { vm.stop() }
         }
 
         // La ubicación del sistema puede estar apagada aunque haya permiso: se revisa al volver a la app
@@ -90,6 +134,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
         } else if (granted) {
+            DisposableEffect(Unit) {
+                radarShown = true
+                onDispose { radarShown = false }
+            }
             val state by vm.state.collectAsStateWithLifecycle()
             RadarScreen(
                 state = state,
