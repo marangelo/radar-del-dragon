@@ -60,9 +60,9 @@ class BallRepository(context: Context) {
         const val MIN_DIST_M = 300.0
         const val MAX_DIST_M = 4_500.0
         /** true = esferas cerca (100–950 m) para probar; false = búsqueda real (300 m – 4,5 km). */
-        const val TEST_MODE = true
+        const val TEST_MODE = false
         const val TEST_MIN_DIST_M = 100.0
         const val TEST_MAX_DIST_M = 950.0
-        private const val KEY = "balls_v4"
+        private const val KEY = "balls_v5"
     }
 }
