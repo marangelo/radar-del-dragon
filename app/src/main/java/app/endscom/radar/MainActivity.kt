@@ -2,7 +2,10 @@ package app.endscom.radar
 
 import android.Manifest
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.location.LocationManager
 import android.provider.Settings
 import androidx.activity.result.IntentSenderRequest
@@ -118,6 +121,20 @@ class MainActivity : ComponentActivity() {
         LifecycleResumeEffect(Unit) {
             locationOn = isLocationEnabled()
             onPauseOrDispose { }
+        }
+        // …y también al instante si se apaga o enciende con la app abierta (si no, el radar se congela sin avisar)
+        DisposableEffect(Unit) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    locationOn = isLocationEnabled()
+                }
+            }
+            ContextCompat.registerReceiver(
+                this@MainActivity, receiver,
+                IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            onDispose { unregisterReceiver(receiver) }
         }
         val settingsLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.StartIntentSenderForResult(),
