@@ -51,6 +51,8 @@ data class RadarUiState(
     val visible: List<Blip> get() = blips.filter { it.distanceM <= scale.meters }
     val nearest: Blip? get() = blips.minByOrNull { it.distanceM }
 
+    /** La más cercana cuando ninguna cabe en la escala actual: se señala con una flecha en el borde. */
+    val offRadar: Blip? get() = if (visible.isEmpty()) nearest else null
     val target: Blip? get() = blips.firstOrNull { it.stars == selected } ?: nearest
     val isNear: Boolean get() = (nearest?.distanceM ?: Double.MAX_VALUE) < NEAR_ALERT_M
     val allFound: Boolean get() = hasFix && remaining == 0

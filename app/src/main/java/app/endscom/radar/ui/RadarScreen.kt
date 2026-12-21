@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalDensity
@@ -169,6 +170,14 @@ fun RadarScreen(
                         lineTo(c.x - half, c.y + half * 0.9f)
                         close()
                     }
+                    // Flecha del borde apuntando hacia arriba; se gira hacia la esfera más cercana
+                    val pointer = Path().apply {
+                        val half = 7.dp.toPx()
+                        moveTo(c.x, c.y - r + 6.dp.toPx())
+                        lineTo(c.x + half, c.y - r + 18.dp.toPx())
+                        lineTo(c.x - half, c.y - r + 18.dp.toPx())
+                        close()
+                    }
                     val pulseStroke = Stroke(width = 2.dp.toPx())
                     val nearStroke = Stroke(width = 6.dp.toPx())
                     val glowOuter = 13.dp.toPx()
@@ -187,6 +196,13 @@ fun RadarScreen(
                             drawCircle(glow.copy(alpha = 0.22f * b), radius = glowOuter, center = pos)
                             drawCircle(glow.copy(alpha = 0.45f * b), radius = glowInner, center = pos)
                             drawCircle(BallCore.copy(alpha = b), radius = core, center = pos)
+                        }
+
+                        // Ninguna cabe en la escala: la flecha del borde señala hacia la más cercana
+                        s.offRadar?.let { target ->
+                            rotate(target.relativeDeg.toFloat(), pivot = c) {
+                                drawPath(pointer, BallGlow.copy(alpha = b))
+                            }
                         }
 
                         drawPath(arrow, Arrow)
@@ -240,6 +256,7 @@ private fun infoText(s: RadarUiState): String? {
     if (s.allFound) return "Mantén pulsado para reiniciar"
     val t = s.blips.firstOrNull { it.stars == s.selected }
         ?: s.nearest?.takeIf { it.distanceM < RadarUiState.NEAR_ALERT_M }
+        ?: s.offRadar
         ?: return null
     return "${Geo.formatDistance(t.distanceM)} · ${Geo.cardinal(t.bearingDeg)}"
 }
