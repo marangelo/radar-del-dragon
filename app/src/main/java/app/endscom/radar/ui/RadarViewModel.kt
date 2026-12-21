@@ -5,6 +5,7 @@ import android.content.Context
 import android.hardware.GeomagneticField
 import android.location.Location
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -49,6 +50,7 @@ data class RadarUiState(
 ) {
     val visible: List<Blip> get() = blips.filter { it.distanceM <= scale.meters }
     val nearest: Blip? get() = blips.minByOrNull { it.distanceM }
+
     val target: Blip? get() = blips.firstOrNull { it.stars == selected } ?: nearest
     val isNear: Boolean get() = (nearest?.distanceM ?: Double.MAX_VALUE) < NEAR_ALERT_M
     val allFound: Boolean get() = hasFix && remaining == 0
@@ -118,7 +120,7 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Nueva búsqueda: esconde 7 esferas nuevas alrededor de donde estás. */
     fun restart() {
-        val loc = lastLocation ?: return
+        val loc = lastLocation?.takeIf(::isFreshAndAccurate) ?: return
         repo.clear()
         alertedNear.clear()
         balls = repo.generate(loc.latitude, loc.longitude)
@@ -131,8 +133,20 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
         declination = GeomagneticField(
             loc.latitude.toFloat(), loc.longitude.toFloat(), loc.altitude.toFloat(), loc.time,
         ).declination.toDouble()
-        if (balls == null) balls = repo.generate(loc.latitude, loc.longitude)
+        // Las esferas se esconden una sola vez y quedan fijas: solo con una posición reciente y precisa,
+        // nunca con la última guardada del reloj (puede tener horas o venir de otro lugar)
+        if (balls == null && isFreshAndAccurate(loc)) balls = repo.generate(loc.latitude, loc.longitude)
         recompute()
+    }
+
+    private fun isFreshAndAccurate(loc: Location): Boolean {
+        val ageMs = (SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1_000_000
+        return ageMs <= MAX_FIX_AGE_MS && loc.hasAccuracy() && loc.accuracy <= MAX_FIX_ACCURACY_M
+    }
+
+    private companion object {
+        const val MAX_FIX_AGE_MS = 2 * 60 * 1000L
+        const val MAX_FIX_ACCURACY_M = 100f
     }
 
     private fun recompute() {

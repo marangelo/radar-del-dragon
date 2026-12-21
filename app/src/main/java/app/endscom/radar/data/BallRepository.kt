@@ -63,6 +63,6 @@ class BallRepository(context: Context) {
         const val TEST_MODE = false
         const val TEST_MIN_DIST_M = 100.0
         const val TEST_MAX_DIST_M = 950.0
-        private const val KEY = "balls_v5"
+        private const val KEY = "balls_v6"
     }
 }
